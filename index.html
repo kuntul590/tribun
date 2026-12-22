@@ -30,6 +30,7 @@ html, body {
     position: fixed;
     inset: 0;
     width: 100%;
+    height: 100%;
     height: 100dvh;
     background: #000;
     display: flex;
@@ -177,7 +178,7 @@ video::-webkit-media-controls {
 </div>
 
 <script>
-const JSON_URL = "./videos.json";
+const JSON_URL = "/videos.json";
 
 const video = document.getElementById("video");
 const playOverlay = document.getElementById("playOverlay");
@@ -199,14 +200,41 @@ function showError(message) {
     error.classList.remove("hidden");
 }
 
-// Ambil ID dari URL
+// MEMBACA ID URL
 function getVideoId() {
-    const parts = location.pathname.split("/").filter(Boolean);
-    return decodeURIComponent(parts[parts.length - 1] || "");
+
+    const params = new URLSearchParams(window.location.search);
+
+    // Format: /?id=VIDEOID
+    const queryId = params.get("id");
+
+    if (queryId) {
+        return queryId.replace(/\.mp4$/i, "").trim();
+    }
+
+    // Format: /VIDEOID
+    const parts = window.location.pathname
+        .split("/")
+        .filter(Boolean);
+
+    let id = parts[parts.length - 1] || "";
+
+    if (id === "index.html" || id === "404.html") {
+        return "";
+    }
+
+    try {
+        id = decodeURIComponent(id);
+    } catch (e) {}
+
+    return id.replace(/\.mp4$/i, "").trim();
 }
 
+// LOAD VIDEO
 async function loadVideo() {
+
     try {
+
         const id = getVideoId();
 
         if (!id) {
@@ -215,50 +243,62 @@ async function loadVideo() {
 
         showLoading();
 
-        const response = await fetch(JSON_URL, {
-            cache: "no-store"
-        });
+        const response = await fetch(
+            JSON_URL + "?t=" + Date.now(),
+            { cache: "no-store" }
+        );
 
         if (!response.ok) {
-            throw new Error("Gagal mengambil videos.json");
+            throw new Error("videos.json gagal dimuat.");
         }
 
         const data = await response.json();
 
         if (!Array.isArray(data.videos)) {
-            throw new Error("Format JSON tidak valid.");
+            throw new Error("Format videos.json tidak valid.");
         }
 
-        const selected = data.videos.find(item =>
-            item.id.replace(/\.mp4$/i, "") ===
-            id.replace(/\.mp4$/i, "")
-        );
+        const selected = data.videos.find(item => {
+
+            if (!item.id) return false;
+
+            const jsonId = String(item.id)
+                .replace(/\.mp4$/i, "")
+                .trim();
+
+            return jsonId === id;
+        });
 
         if (!selected || !selected.cdn) {
-            throw new Error("Video tidak ditemukan.");
+            throw new Error("ID video tidak ditemukan.");
         }
 
         const url = new URL(selected.cdn);
 
         if (!["http:", "https:"].includes(url.protocol)) {
-            throw new Error("URL video tidak valid.");
+            throw new Error("URL CDN tidak valid.");
         }
 
         video.src = url.href;
         video.load();
 
     } catch (err) {
+
+        console.error(err);
         showError(err.message);
+
     }
 }
 
-// Play
+// PLAY BUTTON
 playOverlay.addEventListener("click", async () => {
+
     try {
         await video.play();
     } catch (err) {
-        console.log(err);
+        console.log("Playback gagal:", err);
     }
+
 });
 
 video.addEventListener("play", () => {
@@ -266,13 +306,17 @@ video.addEventListener("play", () => {
 });
 
 video.addEventListener("pause", () => {
+
     if (!video.ended) {
         playOverlay.classList.remove("hidden");
     }
+
 });
 
 video.addEventListener("waiting", showLoading);
+
 video.addEventListener("playing", hideLoading);
+
 video.addEventListener("canplay", hideLoading);
 
 video.addEventListener("ended", () => {
@@ -287,9 +331,10 @@ video.addEventListener("contextmenu", e => {
     e.preventDefault();
 });
 
+// START
 loadVideo();
+
 </script>
 
 </body>
 </html>
-
