@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -161,7 +160,7 @@ video::-webkit-media-controls {
        Join Telegram ↗
     </a>
 
-    <div class="play-overlay" id="playOverlay">
+    <div class="play-overlay hidden" id="playOverlay">
         <div class="play-button">
             <svg viewBox="0 0 24 24">
                 <path d="M8 5v14l11-7z"/>
@@ -169,7 +168,7 @@ video::-webkit-media-controls {
         </div>
     </div>
 
-    <div class="loading hidden" id="loading">
+    <div class="loading" id="loading">
         <div class="spinner"></div>
         Loading video...
     </div>
@@ -188,6 +187,16 @@ const playOverlay = document.getElementById("playOverlay");
 const loading = document.getElementById("loading");
 const error = document.getElementById("error");
 
+let videoLoaded = false;
+let thumbnailReady = false;
+let previewSeeking = false;
+let playbackStarted = false;
+let isStarting = false;
+
+// ==================================
+// LOADING
+// ==================================
+
 function showLoading() {
     loading.classList.remove("hidden");
 }
@@ -196,6 +205,10 @@ function hideLoading() {
     loading.classList.add("hidden");
 }
 
+// ==================================
+// ERROR
+// ==================================
+
 function showError(message) {
     hideLoading();
     playOverlay.classList.add("hidden");
@@ -203,7 +216,10 @@ function showError(message) {
     error.classList.remove("hidden");
 }
 
+// ==================================
 // MEMBACA ID URL
+// ==================================
+
 function getVideoId() {
 
     const params = new URLSearchParams(window.location.search);
@@ -230,7 +246,10 @@ function getVideoId() {
     return id.replace(/\.mp4$/i, "").trim();
 }
 
+// ==================================
 // LOAD VIDEO
+// ==================================
+
 async function loadVideo() {
 
     try {
@@ -290,19 +309,159 @@ async function loadVideo() {
     }
 }
 
-// PLAY BUTTON
-playOverlay.addEventListener("click", async () => {
+// ==================================
+// THUMBNAIL OTOMATIS
+// AMBIL FRAME DARI VIDEO
+// ==================================
+
+function createThumbnail() {
+
+    if (thumbnailReady || previewSeeking) return;
+
+    if (!Number.isFinite(video.duration) ||
+        video.duration <= 0) {
+        hideLoading();
+        showError("Durasi video tidak tersedia.");
+        return;
+    }
+
+    previewSeeking = true;
+
+    // Mengambil preview dari detik 1.5
+    const previewTime = Math.min(1.5, video.duration / 2);
 
     try {
-        await video.play();
+
+        video.currentTime = previewTime;
+
     } catch (err) {
-        console.log("Playback gagal:", err);
+
+        previewSeeking = false;
+        console.error("Thumbnail gagal:", err);
+
+        hideLoading();
+        playOverlay.classList.remove("hidden");
+
     }
+}
+
+// Metadata video tersedia
+video.addEventListener("loadedmetadata", () => {
+
+    videoLoaded = true;
+    createThumbnail();
 
 });
 
+// Frame thumbnail berhasil ditampilkan
+video.addEventListener("seeked", () => {
+
+    if (!previewSeeking) return;
+
+    previewSeeking = false;
+    thumbnailReady = true;
+
+    hideLoading();
+
+    // Tampilkan tombol play di atas frame video
+    playOverlay.classList.remove("hidden");
+
+});
+
+// ==================================
+// MEMASTIKAN SEEK SELESAI
+// ==================================
+
+function waitForSeek() {
+
+    return new Promise((resolve, reject) => {
+
+        const timeout = setTimeout(() => {
+            cleanup();
+            reject(new Error("Gagal kembali ke awal video."));
+        }, 10000);
+
+        function cleanup() {
+            clearTimeout(timeout);
+            video.removeEventListener("seeked", done);
+            video.removeEventListener("error", failed);
+        }
+
+        function done() {
+            cleanup();
+            resolve();
+        }
+
+        function failed() {
+            cleanup();
+            reject(new Error("Gagal memuat video."));
+        }
+
+        video.addEventListener("seeked", done, { once: true });
+        video.addEventListener("error", failed, { once: true });
+
+    });
+
+}
+
+// ==================================
+// PLAY BUTTON
+// ==================================
+
+async function startPlayback() {
+
+    if (!videoLoaded || isStarting) return;
+
+    isStarting = true;
+
+    try {
+
+        showLoading();
+
+        // Kembali ke detik 0 setelah preview
+        if (thumbnailReady && !playbackStarted &&
+            video.currentTime > 0) {
+
+            const seekPromise = waitForSeek();
+
+            video.currentTime = 0;
+
+            await seekPromise;
+        }
+
+        await video.play();
+
+        playbackStarted = true;
+        thumbnailReady = false;
+
+        playOverlay.classList.add("hidden");
+        hideLoading();
+
+    } catch (err) {
+
+        console.error("Playback gagal:", err);
+
+        hideLoading();
+        playOverlay.classList.remove("hidden");
+
+    } finally {
+
+        isStarting = false;
+
+    }
+}
+
+playOverlay.addEventListener("click", startPlayback);
+
+// ==================================
+// VIDEO EVENTS
+// ==================================
+
 video.addEventListener("play", () => {
+
+    playbackStarted = true;
     playOverlay.classList.add("hidden");
+
 });
 
 video.addEventListener("pause", () => {
@@ -313,23 +472,55 @@ video.addEventListener("pause", () => {
 
 });
 
-video.addEventListener("waiting", showLoading);
-video.addEventListener("playing", hideLoading);
-video.addEventListener("canplay", hideLoading);
+video.addEventListener("waiting", () => {
+
+    if (!video.paused) {
+        showLoading();
+    }
+
+});
+
+video.addEventListener("playing", () => {
+
+    hideLoading();
+    playOverlay.classList.add("hidden");
+
+});
+
+video.addEventListener("canplay", () => {
+
+    hideLoading();
+
+    if (thumbnailReady && video.paused) {
+        playOverlay.classList.remove("hidden");
+    }
+
+});
 
 video.addEventListener("ended", () => {
+
     playOverlay.classList.remove("hidden");
+
 });
 
 video.addEventListener("error", () => {
+
     showError("Video gagal dimuat. Periksa link CDN.");
+
 });
+
+// ==================================
+// NONAKTIFKAN KLIK KANAN
+// ==================================
 
 video.addEventListener("contextmenu", e => {
     e.preventDefault();
 });
 
+// ==================================
 // START
+// ==================================
+
 loadVideo();
 
 </script>
