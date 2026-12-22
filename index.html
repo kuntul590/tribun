@@ -6,6 +6,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Video Player</title>
 
+<!-- Adsterra Website Verification -->
+<!-- Wft9oAJFB7 -->
+
 <style>
 :root {
     --pink: #FF4FA3;
@@ -204,15 +207,12 @@ function showError(message) {
 function getVideoId() {
 
     const params = new URLSearchParams(window.location.search);
-
-    // Format: /?id=VIDEOID
     const queryId = params.get("id");
 
     if (queryId) {
         return queryId.replace(/\.mp4$/i, "").trim();
     }
 
-    // Format: /VIDEOID
     const parts = window.location.pathname
         .split("/")
         .filter(Boolean);
@@ -314,9 +314,7 @@ video.addEventListener("pause", () => {
 });
 
 video.addEventListener("waiting", showLoading);
-
 video.addEventListener("playing", hideLoading);
-
 video.addEventListener("canplay", hideLoading);
 
 video.addEventListener("ended", () => {
