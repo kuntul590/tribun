@@ -1,1 +1,295 @@
 
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Video Player</title>
+
+<style>
+:root {
+    --pink: #FF4FA3;
+    --soft-pink: #FF85B8;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    background: #000;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+}
+
+.player {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
+}
+
+/* TELEGRAM */
+.telegram {
+    position: absolute;
+    top: max(18px, env(safe-area-inset-top));
+    right: 16px;
+    z-index: 10;
+    text-decoration: none;
+    color: #fff;
+    background: rgba(255, 79, 163, .88);
+    backdrop-filter: blur(10px);
+    padding: 12px 19px;
+    border-radius: 30px;
+    font-size: 14px;
+    font-weight: bold;
+    border: 1px solid rgba(255,255,255,.3);
+    box-shadow: 0 4px 18px rgba(255,79,163,.25);
+}
+
+/* PLAY BUTTON */
+.play-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 5;
+    cursor: pointer;
+}
+
+.play-button {
+    width: 78px;
+    height: 78px;
+    border-radius: 50%;
+    background: var(--pink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 30px rgba(255,79,163,.45);
+}
+
+.play-button svg {
+    width: 36px;
+    height: 36px;
+    fill: white;
+    margin-left: 5px;
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* LOADING */
+.loading {
+    position: absolute;
+    z-index: 6;
+    color: white;
+    text-align: center;
+    font-size: 14px;
+    letter-spacing: .5px;
+}
+
+.spinner {
+    width: 42px;
+    height: 42px;
+    border: 4px solid rgba(255,255,255,.18);
+    border-top-color: var(--pink);
+    border-right-color: var(--soft-pink);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+    margin: 0 auto 14px;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* ERROR */
+.error {
+    position: absolute;
+    z-index: 7;
+    color: var(--soft-pink);
+    text-align: center;
+    padding: 20px;
+    font-size: 14px;
+}
+
+video::-webkit-media-controls {
+    z-index: 8;
+}
+</style>
+</head>
+
+<body>
+
+<div class="player">
+
+    <video
+        id="video"
+        controls
+        playsinline
+        webkit-playsinline
+        preload="metadata"
+        controlsList="nodownload"
+        disablePictureInPicture>
+    </video>
+
+    <a class="telegram"
+       href="https://t.me/wuikwuik"
+       target="_blank"
+       rel="noopener">
+       Join Telegram ↗
+    </a>
+
+    <div class="play-overlay" id="playOverlay">
+        <div class="play-button">
+            <svg viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z"/>
+            </svg>
+        </div>
+    </div>
+
+    <div class="loading hidden" id="loading">
+        <div class="spinner"></div>
+        Loading video...
+    </div>
+
+    <div class="error hidden" id="error">
+        Video tidak ditemukan.
+    </div>
+
+</div>
+
+<script>
+const JSON_URL = "./videos.json";
+
+const video = document.getElementById("video");
+const playOverlay = document.getElementById("playOverlay");
+const loading = document.getElementById("loading");
+const error = document.getElementById("error");
+
+function showLoading() {
+    loading.classList.remove("hidden");
+}
+
+function hideLoading() {
+    loading.classList.add("hidden");
+}
+
+function showError(message) {
+    hideLoading();
+    playOverlay.classList.add("hidden");
+    error.textContent = message;
+    error.classList.remove("hidden");
+}
+
+// Ambil ID dari URL
+function getVideoId() {
+    const parts = location.pathname.split("/").filter(Boolean);
+    return decodeURIComponent(parts[parts.length - 1] || "");
+}
+
+async function loadVideo() {
+    try {
+        const id = getVideoId();
+
+        if (!id) {
+            throw new Error("ID video tidak ditemukan.");
+        }
+
+        showLoading();
+
+        const response = await fetch(JSON_URL, {
+            cache: "no-store"
+        });
+
+        if (!response.ok) {
+            throw new Error("Gagal mengambil videos.json");
+        }
+
+        const data = await response.json();
+
+        if (!Array.isArray(data.videos)) {
+            throw new Error("Format JSON tidak valid.");
+        }
+
+        const selected = data.videos.find(item =>
+            item.id.replace(/\.mp4$/i, "") ===
+            id.replace(/\.mp4$/i, "")
+        );
+
+        if (!selected || !selected.cdn) {
+            throw new Error("Video tidak ditemukan.");
+        }
+
+        const url = new URL(selected.cdn);
+
+        if (!["http:", "https:"].includes(url.protocol)) {
+            throw new Error("URL video tidak valid.");
+        }
+
+        video.src = url.href;
+        video.load();
+
+    } catch (err) {
+        showError(err.message);
+    }
+}
+
+// Play
+playOverlay.addEventListener("click", async () => {
+    try {
+        await video.play();
+    } catch (err) {
+        console.log(err);
+    }
+});
+
+video.addEventListener("play", () => {
+    playOverlay.classList.add("hidden");
+});
+
+video.addEventListener("pause", () => {
+    if (!video.ended) {
+        playOverlay.classList.remove("hidden");
+    }
+});
+
+video.addEventListener("waiting", showLoading);
+video.addEventListener("playing", hideLoading);
+video.addEventListener("canplay", hideLoading);
+
+video.addEventListener("ended", () => {
+    playOverlay.classList.remove("hidden");
+});
+
+video.addEventListener("error", () => {
+    showError("Video gagal dimuat. Periksa link CDN.");
+});
+
+video.addEventListener("contextmenu", e => {
+    e.preventDefault();
+});
+
+loadVideo();
+</script>
+
+</body>
+</html>
+
