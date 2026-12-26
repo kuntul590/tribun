@@ -1,61 +1,9 @@
-
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Loading Video</title>
-
-<style>
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-}
-
-body {
-    background: #000;
-    color: #fff;
-    font-family: Arial, sans-serif;
-    height: 100vh;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-}
-
-.loading {
-    text-align: center;
-}
-
-.spinner {
-    width: 45px;
-    height: 45px;
-    border: 4px solid rgba(255,255,255,.15);
-    border-top-color: #FF4FA3;
-    border-right-color: #FF85B8;
-    border-radius: 50%;
-    animation: spin .8s linear infinite;
-    margin: 0 auto 18px;
-}
-
-@keyframes spin {
-    to { transform: rotate(360deg); }
-}
-
-p {
-    font-size: 14px;
-    color: #FF85B8;
-}
-</style>
-</head>
-
-<body>
-
-<div class="loading">
-    <div class="spinner"></div>
-    <p>Loading video...</p>
-</div>
+<title>Video Player</title>
 
 <script>
 (function() {
@@ -67,11 +15,14 @@ p {
         return;
     }
 
-    const target = "/?id=" + encodeURIComponent(id);
-
-    window.location.replace(target);
+    window.location.replace(
+        "/?id=" + encodeURIComponent(id)
+    );
 })();
 </script>
 
+</head>
+<body style="background:#000;color:#FF85B8;font-family:Arial;text-align:center;padding-top:40px">
+Loading video...
 </body>
 </html>
