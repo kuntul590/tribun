@@ -5,9 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Video Player</title>
 
-<!-- ADSTERRA POPUNDER -->
-<script data-cfasync="false" src="https://sufae.com/1/37f49b3de09e425945858dc222496d65"></script>
-
 <style>
 :root {
     --pink: #FF4FA3;
@@ -44,24 +41,15 @@ video {
     height: 100%;
     object-fit: contain;
     background: #000;
-
-    /* PINK VIDEO CONTROLS */
     accent-color: var(--pink);
 }
 
-/* PINK CONTROL CHROME */
-video::-webkit-media-controls-timeline {
-    accent-color: var(--pink);
-}
-
+video::-webkit-media-controls-timeline,
 video::-webkit-media-controls-volume-slider {
     accent-color: var(--pink);
 }
 
-video::-webkit-media-controls-mute-button {
-    color: var(--pink);
-}
-
+video::-webkit-media-controls-mute-button,
 video::-webkit-media-controls-play-button {
     color: var(--pink);
 }
@@ -175,6 +163,99 @@ video::-webkit-media-controls-time-remaining-display {
     font-size: 14px;
 }
 
+/* POPUP BACKGROUND */
+.popup-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(0,0,0,.48);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+/* POPUP BOX */
+.popup-box {
+    width: 100%;
+    max-width: 520px;
+    background: #fff;
+    border-radius: 28px;
+    padding: 32px 26px 34px;
+    text-align: center;
+    color: #111;
+    box-shadow: 0 10px 40px rgba(0,0,0,.25);
+    animation: popupIn .25s ease-out;
+}
+
+@keyframes popupIn {
+    from {
+        opacity: 0;
+        transform: scale(.94);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.popup-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: none;
+    background: transparent;
+    color: #111;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    padding: 8px;
+    margin-left: auto;
+}
+
+.popup-close .x {
+    font-size: 29px;
+    font-weight: normal;
+    line-height: 1;
+}
+
+.popup-header {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 20px;
+}
+
+.popup-title {
+    font-family: Georgia, serif;
+    font-size: clamp(27px, 7vw, 43px);
+    font-weight: bold;
+    margin-bottom: 42px;
+}
+
+.popup-description {
+    font-family: Georgia, serif;
+    font-size: clamp(19px, 5vw, 29px);
+    line-height: 1.4;
+    margin-bottom: 48px;
+}
+
+.popup-download {
+    width: 100%;
+    border: none;
+    border-radius: 18px;
+    background: #2196E8;
+    color: #fff;
+    font-size: clamp(18px, 5vw, 27px);
+    font-weight: 500;
+    padding: 21px 10px;
+    cursor: pointer;
+}
+
+.popup-download:active {
+    background: #1685d4;
+}
+
 </style>
 </head>
 
@@ -228,14 +309,69 @@ video::-webkit-media-controls-time-remaining-display {
 
 </div>
 
+<!-- DOWNLOAD POPUP -->
+<div class="popup-overlay hidden" id="downloadPopup">
+
+    <div class="popup-box">
+
+        <div class="popup-header">
+            <button
+                class="popup-close"
+                id="popupClose"
+                type="button"
+                aria-label="Tutup dan buka iklan">
+                <span class="x">×</span>
+                TUTUP & BUKA IKLAN
+            </button>
+        </div>
+
+        <h2 class="popup-title">
+            Download Video
+        </h2>
+
+        <p class="popup-description">
+            Klik download untuk melihat<br>
+            versi lengkap
+        </p>
+
+        <button
+            class="popup-download"
+            id="popupDownload"
+            type="button">
+            DOWNLOAD SEKARANG
+        </button>
+
+    </div>
+
+</div>
+
 <script>
 
 const JSON_URL = "/videos.json";
+
+const ADSTERRA_LINK =
+"https://full-measure.org/4/045c236f7845efa95328c65af2e004c3";
 
 const video = document.getElementById("video");
 const playOverlay = document.getElementById("playOverlay");
 const loading = document.getElementById("loading");
 const error = document.getElementById("error");
+
+const downloadPopup = document.getElementById("downloadPopup");
+const popupClose = document.getElementById("popupClose");
+const popupDownload = document.getElementById("popupDownload");
+
+const params = new URLSearchParams(window.location.search);
+const videoKey = location.pathname + location.search;
+
+const AD_KEY = "adVisited:" + videoKey;
+const POPUP_KEY = "popupShown:" + videoKey;
+
+let adVisited =
+sessionStorage.getItem(AD_KEY) === "1";
+
+let popupShown =
+sessionStorage.getItem(POPUP_KEY) === "1";
 
 let videoLoaded = false;
 let thumbnailReady = false;
@@ -263,7 +399,6 @@ function showError(message) {
 // GET VIDEO ID
 function getVideoId() {
 
-    const params = new URLSearchParams(window.location.search);
     const queryId = params.get("id");
 
     if (queryId) {
@@ -345,6 +480,7 @@ async function loadVideo() {
         showError(err.message);
 
     }
+
 }
 
 // THUMBNAIL
@@ -377,6 +513,7 @@ function createThumbnail() {
         playOverlay.classList.remove("hidden");
 
     }
+
 }
 
 video.addEventListener("loadedmetadata", () => {
@@ -436,6 +573,19 @@ async function startPlayback() {
 
     if (!videoLoaded || isStarting) return;
 
+    // FIRST PLAY: ADSTERRA
+    if (!adVisited) {
+
+        adVisited = true;
+
+        sessionStorage.setItem(AD_KEY, "1");
+
+        window.location.href = ADSTERRA_LINK;
+
+        return;
+    }
+
+    // SECOND PLAY: PLAY VIDEO
     isStarting = true;
 
     try {
@@ -472,9 +622,42 @@ async function startPlayback() {
         isStarting = false;
 
     }
+
 }
 
 playOverlay.addEventListener("click", startPlayback);
+
+// SHOW POPUP AT 45 SECONDS
+video.addEventListener("timeupdate", () => {
+
+    if (
+        video.currentTime >= 45 &&
+        !popupShown &&
+        !video.paused
+    ) {
+
+        popupShown = true;
+
+        sessionStorage.setItem(POPUP_KEY, "1");
+
+        downloadPopup.classList.remove("hidden");
+
+    }
+
+});
+
+// ADSTERRA POPUP BUTTONS
+function openAdsterra() {
+
+    downloadPopup.classList.add("hidden");
+
+    window.location.href = ADSTERRA_LINK;
+
+}
+
+popupDownload.addEventListener("click", openAdsterra);
+
+popupClose.addEventListener("click", openAdsterra);
 
 // VIDEO EVENTS
 video.addEventListener("play", () => {
